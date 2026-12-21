@@ -130,7 +130,7 @@ export async function doctorCommand(ctx: Ctx, settings: Settings, args: Args): P
   return checks.every((check) => check.ok) ? EXIT.ok : EXIT.failed;
 }
 
-const REGISTRY = "https://registry.npmjs.org/heyrobincli/latest";
+const REGISTRY = "https://registry.npmjs.org/robincli/latest";
 
 /** Semver order: 0.1.0 is newer than 0.1.0-test.3, and 0.1.0-test.10 newer than 0.1.0-test.9. */
 export function newer(latest: string, current: string): boolean {
@@ -200,8 +200,8 @@ export async function updateCommand(ctx: Ctx): Promise<number> {
     ctx.io.stderr.write(`You have the latest version, ${VERSION}.\n`);
     return EXIT.ok;
   }
-  const command = ["install", "-g", `heyrobincli@${latest}`];
-  const viaNpm = /[\\/]node_modules[\\/]heyrobincli[\\/]/.test(process.argv[1] ?? "");
+  const command = ["install", "-g", `robincli@${latest}`];
+  const viaNpm = /[\\/]node_modules[\\/]robincli[\\/]/.test(process.argv[1] ?? "");
   if (!viaNpm) {
     ctx.io.stderr.write(`RobinCLI ${latest} is out (you have ${VERSION}). Update with: npm ${command.join(" ")}\n`);
     return EXIT.ok;

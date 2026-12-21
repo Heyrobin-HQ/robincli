@@ -1,10 +1,25 @@
 {
-  "name": "heyrobincli",
+  "name": "robincli",
   "version": "0.1.0",
-  "private": true,
-  "description": "HeyRobin in your terminal: chat, one-shot answers and pipes, on your HeyRobin account.",
+  "description": "RobinCLI: HeyRobin in your terminal. Chat with any model, one-shot answers for scripts and pipes, and a project agent that asks before it acts.",
   "license": "MIT",
+  "author": "HeyRobin",
+  "keywords": [
+    "heyrobin",
+    "robincli",
+    "cli",
+    "ai",
+    "llm",
+    "agent",
+    "terminal",
+    "chat",
+    "private",
+    "tee"
+  ],
   "homepage": "https://heyrobin.si",
+  "bugs": {
+    "url": "https://github.com/heyrobin-dev/robincli/issues"
+  },
   "repository": {
     "type": "git",
     "url": "https://github.com/heyrobin-dev/robincli.git"
@@ -16,7 +31,8 @@
     "robin": "dist/bin/heyrobin.js"
   },
   "files": [
-    "dist"
+    "dist",
+    "assets"
   ],
   "engines": {
     "node": ">=22.18"
