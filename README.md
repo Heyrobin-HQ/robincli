@@ -3,7 +3,7 @@
 **HeyRobin in your terminal.** Chat with any model on your HeyRobin account, get one-shot answers in scripts and pipes, and let an agent work on the files in your project. Every edit, command and tool call waits for your approval.
 
 <p align="center">
-  <img src="https://cdn.jsdelivr.net/npm/heyrobin@latest/assets/robincli.gif" alt="RobinCLI in a terminal: a pixel robin sits on the input panel while a question is typed, a file is edited and a test is run" width="860">
+  <img src="assets/robincli.gif" alt="RobinCLI in a terminal: a pixel robin thinks, searches the web, edits a file and runs a test, then hops onto the next message" width="860">
 </p>
 
 ## Features
@@ -11,7 +11,7 @@
 - **Every model in one place.** Pick by id or let `auto` choose. `robin models` lists the price and capabilities of each.
 - **Project agent.** Once you trust a folder, RobinCLI reads it freely. Edits ask first unless you allow them for the project, and every shell command, delete and local tool call asks.
 - **Private mode.** With `--private`, requests are sealed to a model running in a confidential-computing enclave. Each answer's attestation is checked on your machine, and `robin verify` shows the evidence.
-- **A screen with a robin in it.** The robin turns to look while you type, waits while a turn runs and jumps when it is done. Hover over it, or pick it up and drop it.
+- **A screen with a robin in it.** The robin turns to look while you type and acts out what the agent is doing: thinking, searching the web, reading, editing, running a command. It sits on your latest message instead of standing in front of it, and jumps when a turn is done. Hover over it, or pick it up and drop it.
 - **Usage at a glance.** `robin usage` shows spend per day, per model and per key as charts, plus your plan allowance and credit left.
 - **Script friendly.** `-p` answers once and exits, reads stdin when piped, and supports `--output json` or `stream-json`. Exit codes are stable.
 - **Your tools.** Connect apps on your HeyRobin account (Notion, Robinhood and more) and local MCP servers for project work.
@@ -98,6 +98,8 @@ robin -p "summarise" --output json < notes.md
 | `130` | Interrupted |
 
 ## The interactive screen
+
+The home screen shows your plan, your credit and how much of each allowance window is left. The footer keeps the tightest window in view. While a turn runs, the footer names the step ("Searching the web", "Editing jump.js") and the robin acts it out.
 
 | Input | What it does |
 | --- | --- |

@@ -7,7 +7,7 @@ import { readdir } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, join, relative, resolve, sep } from "node:path";
 import { createInterface } from "node:readline";
-import { allowanceLines, readCatalog } from "./account.ts";
+import { allowanceLines, type Catalog, readCatalog } from "./account.ts";
 import { appLines, connectTarget, findConnected, readApps, setAppEnabled } from "./apps.ts";
 import type { AgentMessage } from "./agent-turn.ts";
 import { EDIT_MODES, EFFORTS, type Args, type EditMode, type Effort } from "./args.ts";
@@ -29,8 +29,10 @@ import { gradientBar } from "./tui/charts.ts";
 import { chooseRoute, enabledConnectors, routeLabel, type Route } from "./route.ts";
 import { openProject, runTurnOn, unsaved } from "./run.ts";
 import { lastSessionIn, listSessions, newSessionId, saveSession, titleOf, type SavedSession } from "./sessions.ts";
-import { Tui } from "./tui/app.ts";
+import { type AccountFacts, Tui } from "./tui/app.ts";
 import { TuiRenderer } from "./tui/renderer.ts";
+import { Stage } from "./tui/stage.ts";
+import { StageRenderer } from "./tui/stage-renderer.ts";
 import { statusCard } from "./tui/status.ts";
 import { VERSION } from "./version.ts";
 
@@ -128,7 +130,7 @@ export async function interactive(ctx: Ctx, settings: Settings, args: Args, star
   /** What the window title names: the folder, then the conversation once it has one. */
   let about = () => basename(io.cwd) || io.cwd;
   const ui = canDraw(io)
-    ? new Tui(io, {
+    ? new (Stage.fits(io) ? Stage : Tui)(io, {
         commands: () => [...MENU, ...commands.map((command) => ({ name: command.name, hint: clean(command.hint) }))],
         status: () => (ready ? statusLine() : ""),
         files: (partial) => mentionNames(project?.ws.root ?? io.cwd, partial),
@@ -139,13 +141,36 @@ export async function interactive(ctx: Ctx, settings: Settings, args: Args, star
           return next === "auto" ? "edits auto: changes are made and kept for /undo" : next === "plan" ? "plan mode: HeyRobin reads and proposes, changes nothing" : "edits ask first";
         },
         title: () => about(),
+        where: () => shortPath(io.cwd),
+        account: () => (ready ? accountFacts() : null),
       })
     : null;
-  const renderer = ui ? new TuiRenderer(io, ui) : new Renderer(io, "text");
+  const renderer = ui instanceof Stage ? new StageRenderer(io, ui) : ui ? new TuiRenderer(io, ui) : new Renderer(io, "text");
   let route: Route = await chooseRoute(ctx, settings, { wantPrivate: args.private, onNote: (text) => renderer.line(`  ${text}`, "dim"), ...(args.model ? { explicitModel: args.model } : {}) });
   model = route.model;
   let lastModel: string | null = null;
   const keep = args.history && !unsaved(route);
+
+  /** The account as last read, for the stage's home screen and footer; read again after each turn, which is when it changes. */
+  let account: Catalog | null = "catalog" in route ? (route.catalog ?? null) : null;
+  const accountFacts = (): AccountFacts => {
+    const plan = account?.allowance?.plan;
+    return {
+      plan: plan ? `${plan[0]!.toUpperCase()}${plan.slice(1)} plan` : route.kind === "agent" && route.auth === "session" ? "Signed in" : routeLabel(route),
+      who: account?.account ? clean(account.account.label) : "",
+      credit: account?.account ? dollars(account.account.available) : "",
+      windows: (account?.allowance?.windows ?? []).map((window) => ({ kind: window.kind, used: window.used, resetsAt: window.resetsAt })),
+    };
+  };
+  const refreshAccount = async () => {
+    if (!(ui instanceof Stage) || !account || !ctx.session) return;
+    try {
+      account = await readCatalog(ctx, true);
+      ui.draw();
+    } catch {
+      // The footer keeps what it last knew.
+    }
+  };
 
   const statusLine = () => {
     const work = project ? MODE_LABEL[project.mode] : route.kind === "agent" ? "conversation only" : routeLabel(route);
@@ -270,6 +295,7 @@ export async function interactive(ctx: Ctx, settings: Settings, args: Args, star
       checkpoints.end();
       running = null;
       ui?.busy(null);
+      void refreshAccount();
     }
   };
 
@@ -376,6 +402,7 @@ export async function interactive(ctx: Ctx, settings: Settings, args: Args, star
       case "/status": {
         if (ui) {
           const catalog = route.kind === "api" ? null : await readCatalog(ctx, true);
+          if (catalog && account) account = catalog;
           const rows: [string, string][] = [];
           if (catalog?.account) rows.push(["account", clean(catalog.account.label)], ["credit", `${dollars(catalog.account.available)} available${catalog.account.free && catalog.account.free !== "0" ? ` · ${dollars(catalog.account.free)} free` : ""}`]);
           if (!catalog?.signedIn || route.kind !== "agent" || route.auth === "key") rows.push(["access", routeLabel(route)]);
@@ -508,6 +535,7 @@ export async function interactive(ctx: Ctx, settings: Settings, args: Args, star
         checkpoints.clear();
         sessionId = newSessionId(io.now());
         createdAt = new Date(io.now()).toISOString();
+        ui?.clear();
         renderer.line("  New conversation.", "dim");
         return true;
       case "/resume": {

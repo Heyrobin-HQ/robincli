@@ -16,7 +16,7 @@ import { along, card } from "./charts.ts";
 import type { Tui } from "./app.ts";
 import { Markdown } from "./markdown.ts";
 
-type Style = "dim" | "yellow" | "red" | "green" | "cyan";
+export type Style = "dim" | "yellow" | "red" | "green" | "cyan";
 
 function parse(raw: unknown): Record<string, unknown> {
   if (typeof raw !== "string") return {};
@@ -28,13 +28,13 @@ function parse(raw: unknown): Record<string, unknown> {
   }
 }
 
-const one = (value: unknown, max = 80) => (typeof value === "string" ? truncate(clean(value).replace(/\s+/g, " "), max) : "");
+export const one = (value: unknown, max = 80) => (typeof value === "string" ? truncate(clean(value).replace(/\s+/g, " "), max) : "");
 
 /** A local tool's summary that only looked at the project: these fold together on the screen. */
-const LOOKED = /^(?:Read |Listed |search "|No files$)|is binary$/;
+export const LOOKED = /^(?:Read |Listed |search "|No files$)|is binary$/;
 
 /** Tokens as "178", "6.3k" or "1.2M". */
-function count(n: number): string {
+export function count(n: number): string {
   return n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n);
 }
 
@@ -65,18 +65,18 @@ export function toolTitle(name: string, rawArguments: unknown): { name: string; 
 }
 
 export class TuiRenderer extends Renderer {
-  private readonly ui: Tui;
-  private readonly md: Markdown;
+  protected readonly ui: Tui;
+  protected readonly md: Markdown;
   private buffer = "";
   private answering = false;
-  private first = true;
-  private pending: { name: string; detail: string } | null = null;
+  protected first = true;
+  protected pending: { name: string; detail: string } | null = null;
   /** A change was just shown and asked about; the tool's own line then becomes its result. */
-  private changeShown = false;
+  protected changeShown = false;
   /** Reads, listings and searches in a row, shown as one line until something else comes. */
-  private looked: string[] = [];
+  protected looked: string[] = [];
   /** The person just ran a /command: what it says back hangs under it from a corner. */
-  private underCommand: "first" | "more" | null = null;
+  protected underCommand: "first" | "more" | null = null;
 
   constructor(io: ConstructorParameters<typeof Renderer>[0], ui: Tui) {
     super(io, "text");
@@ -84,44 +84,44 @@ export class TuiRenderer extends Renderer {
     this.md = new Markdown(ui.paint, () => ui.columns() - 3);
   }
 
-  private get p() {
+  protected get p() {
     return this.ui.paint;
   }
 
-  private color(style: Style | undefined, text: string): string {
+  protected color(style: Style | undefined, text: string): string {
     if (!style) return text;
     if (style === "dim") return this.p.dim(text);
     if (style === "cyan") return this.p.fg("brand", text);
     return this.p.fg(style, text);
   }
 
-  private print(lines: string[], detail?: string[]): void {
+  protected print(lines: string[], detail?: string[]): void {
     this.ui.print(lines, detail);
   }
 
   /** Blocks get one empty line between them and never two. */
-  private get blank(): boolean {
+  protected get blank(): boolean {
     return this.ui.endsBlank;
   }
 
   /** A new block: a tool, an answer, a change, a command. */
-  private block(lines: string[], detail?: string[]): void {
+  protected block(lines: string[], detail?: string[]): void {
     const body = lines[0] === "" ? lines.slice(1) : lines;
     const spaced = this.blank ? body : ["", ...body];
     this.print(spaced, detail && (this.blank ? detail : ["", ...detail]));
   }
 
   /** Before anything new is shown: the folded looks and the answer so far go out for good. */
-  private settle(): void {
+  protected settle(): void {
     this.flushLooked();
     this.flushAnswer();
   }
 
-  private lookedLine(dot: string): string {
+  protected lookedLine(dot: string): string {
     return truncate(`${dot} ${this.p.bold(lookedLabel(this.looked))}`, this.ui.columns() - 1);
   }
 
-  private flushLooked(): void {
+  protected flushLooked(): void {
     const looked = this.looked;
     if (!looked.length) return;
     this.looked = [];
@@ -134,16 +134,16 @@ export class TuiRenderer extends Renderer {
     this.block([`${truncate(`${this.dot("green")} ${this.p.bold(lookedLabel(looked))}`, this.ui.columns() - 22)} ${this.p.dim("(ctrl-o to expand)")}`], detail);
   }
 
-  private dot(color: "brand" | "green" | "red" | "gray"): string {
+  protected dot(color: "brand" | "green" | "red" | "gray"): string {
     return color === "gray" ? this.p.dim("●") : this.p.fg(color, "●");
   }
 
   /** A tool line, name in bold and what it ran on in brackets, cut to the screen. */
-  private toolLine(dot: string, name: string, detail: string): string {
+  protected toolLine(dot: string, name: string, detail: string): string {
     return truncate(`${dot} ${this.p.bold(name)}${detail ? `(${detail})` : ""}`, this.ui.columns() - 1);
   }
 
-  private result(text: string, style: Style = "dim"): string[] {
+  protected result(text: string, style: Style = "dim"): string[] {
     const lines = wrap(text, this.ui.columns() - 7);
     return lines.map((line, index) => `  ${index === 0 ? this.p.dim("⎿") : " "}  ${this.color(style, line)}`);
   }
@@ -179,7 +179,7 @@ export class TuiRenderer extends Renderer {
     this.block(bar, [this.p.dim(`${" ".repeat(Math.max(0, cols - time.length - 1))}${time}`), ...bar]);
   }
 
-  private prefixed(lines: string[], consume: boolean): string[] {
+  protected prefixed(lines: string[], consume: boolean): string[] {
     let first = this.first;
     const out: string[] = [];
     for (const line of lines) {
@@ -215,7 +215,7 @@ export class TuiRenderer extends Renderer {
     this.ui.setPartial(this.buffer.trim() ? this.prefixed(wrap(this.md.inline(this.buffer), this.ui.columns() - 3), false) : []);
   }
 
-  private flushAnswer(): void {
+  protected flushAnswer(): void {
     if (!this.answering) return;
     const rest = [...(this.buffer ? this.md.push(this.buffer) : []), ...this.md.flush()];
     this.buffer = "";
@@ -313,7 +313,7 @@ export class TuiRenderer extends Renderer {
   }
 
   /** A finished local tool as its line and its result: Read(src/app.ts) ⎿ 80 lines. */
-  private doneLines(text: string, ok: boolean): string[] {
+  protected doneLines(text: string, ok: boolean): string[] {
     const dot = this.dot(ok ? "green" : "red");
     const shaped = /^(\w+) (.+?) \((.+)\)$/.exec(text);
     if (shaped) return [this.toolLine(dot, shaped[1]!, shaped[2]!), ...this.result(shaped[3]!, ok ? "dim" : "red")];
