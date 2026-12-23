@@ -29,6 +29,24 @@ export type Catalog = {
   private: SealedModel[];
 };
 
+/**
+ * Why the next message would be refused, if it would. "limit": a window of the plan's allowance is used up and the
+ * plan stops there. "credit": the account is on its credit, because the plan goes on with it or there is no plan
+ * allowance at all, and has none. Null while it can go on. An account with no credit and allowance to spare is fine.
+ */
+export function spentOf(catalog: Catalog): "limit" | "credit" | null {
+  if (!catalog.account) return null;
+  let broke = false;
+  try {
+    broke = BigInt(catalog.account.available) <= 0n;
+  } catch {
+    // A balance that cannot be read is not called empty.
+  }
+  const windows = catalog.allowance?.windows ?? [];
+  if (windows.some((window) => window.used >= 1)) return catalog.allowance?.whenUsedUp === "credit" ? (broke ? "credit" : null) : "limit";
+  return !windows.length && broke ? "credit" : null;
+}
+
 export async function readCatalog(ctx: Ctx, withSession: boolean): Promise<Catalog> {
   const raw = await getJson<Partial<Catalog>>(ctx, withSession && ctx.session ? "session" : "none", "/api/chat/catalog");
   return {

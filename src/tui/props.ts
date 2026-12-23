@@ -2,7 +2,8 @@
  * The small things the robin has about it, so what a turn is doing can be seen at a glance: a thought with its dots
  * while the model thinks, a magnifying glass for a search of the web, a turning globe while a page is fetched, a
  * sheet of paper it reads or pecks lines onto, dust when it runs a command, a spark for a tool, a question mark when
- * it needs an answer, and a few z's once it has dozed off.
+ * it needs an answer, a few z's once it has dozed off, a burst where a knock lands and stars round its head after
+ * too many, a flat battery when the plan's allowance is used up, and the outline of a coin when there is no credit.
  *
  * They are drawn in the robin's pixels (half a cell each way, so about twice as tall as wide: a circle is drawn
  * twice as wide as it is high). A cell shows two colours at most, so each prop keeps to one colour and a second
@@ -22,6 +23,7 @@ const GLASS = 0x26384c;
 const WOOD = 0xbc8c6c;
 const GOLD = 0xf6d37c;
 const DUST = 0x6f6a66;
+const RED = 0xfd9b98;
 
 /** Rows of letters into pixels; a letter with no colour is see-through. */
 function draw(rows: readonly string[], ink: Record<string, number>): Sprite {
@@ -131,4 +133,70 @@ const SNOOZE = [
 export function snooze(age: number): Sprite {
   const frame = Math.floor(age / 900) % SNOOZE.length;
   return kept(`snooze${frame}`, () => draw(SNOOZE[frame]!, { Z: GRAY, z: DUST }));
+}
+
+const BANGS = [
+  ["....YYY....", "..YYYYYYY..", "....YYY...."],
+  ["YY...Y...YY", "...YYYYY...", "YYYY...YYYY", "...YYYYY...", "YY...Y...YY"],
+  ["YY.......YY", "...........", "Y....Y....Y", "...........", "YY.......YY"],
+];
+
+/** Where a knock lands: a burst that flies apart. */
+export function bang(age: number): Sprite {
+  const frame = age < 70 ? 0 : age < 150 ? 1 : 2;
+  return kept(`bang${frame}`, () => {
+    const rows = BANGS[frame]!;
+    // The small one sits in the middle of the room the big ones take.
+    return draw(frame ? rows : ["", ...rows], { Y: GOLD });
+  });
+}
+
+const STAR = ["..YY..", "YYYYYY", "..YY.."];
+const SPECK = ["YY"];
+
+/** Three stars going round, the near ones large and the far ones small. */
+export function stars(age: number): Sprite {
+  const turn = Math.floor(age / 45) % 18;
+  return kept(`stars${turn}`, () => {
+    const w = 34;
+    const rows = Array.from({ length: 7 }, () => new Array<string>(w).fill("."));
+    for (let star = 0; star < 3; star += 1) {
+      const angle = ((turn + star * 6) / 18) * 2 * Math.PI;
+      const shape = Math.sin(angle) > 0.2 ? STAR : SPECK;
+      const left = Math.round(w / 2 + 13 * Math.cos(angle) - shape[0]!.length / 2);
+      const top = Math.round(3 + 2.4 * Math.sin(angle) - (shape.length - 1) / 2);
+      shape.forEach((line, dy) => {
+        for (let dx = 0; dx < line.length; dx += 1) if (line[dx] === "Y" && rows[top + dy]?.[left + dx] !== undefined) rows[top + dy]![left + dx] = "Y";
+      });
+    }
+    return draw(rows.map((row) => row.join("")), { Y: GOLD });
+  });
+}
+
+const BATTERY = [".SSSSSSSSSSSS..", "SddddddddddddS.", "SdRRdddddddddSS", "SdRRdddddddddSS", "SddddddddddddS.", ".SSSSSSSSSSSS.."];
+
+/** A battery with nothing in it, its last sliver blinking. */
+export function battery(age: number): Sprite {
+  const lit = Math.floor(age / 550) % 2 === 0;
+  return kept(`battery${lit ? 1 : 0}`, () => draw(BATTERY, { S: GRAY, d: DARK, R: lit ? RED : DARK }));
+}
+
+const COIN = ["..YYYYYYYY..", ".YY......YY.", "YY........YY", "YY........YY", ".YY......YY.", "..YYYYYYYY.."];
+
+/** Where a coin would be: only its outline, in dashes that go round. */
+export function coin(age: number): Sprite {
+  const turn = Math.floor(age / 200) % 6;
+  return kept(`coin${turn}`, () => {
+    // The rim's pixels in order round the middle, three lit and three dark, moved on one each time.
+    const rim: { x: number; y: number; angle: number }[] = [];
+    COIN.forEach((row, y) => {
+      for (let x = 0; x < row.length; x += 1) if (row[x] === "Y") rim.push({ x, y, angle: Math.atan2((y - 2.5) * 2, x - 5.5) });
+    });
+    rim.sort((a, b) => a.angle - b.angle);
+    const rows = COIN.map((row) => new Array<string>(row.length).fill("."));
+    rim.forEach((pixel, index) => {
+      if ((index + turn) % 6 < 3) rows[pixel.y]![pixel.x] = "Y";
+    });
+    return draw(rows.map((row) => row.join("")), { Y: GOLD });
+  });
 }

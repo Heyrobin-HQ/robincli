@@ -5,6 +5,7 @@
 import { spawn } from "node:child_process";
 import type { Readable } from "node:stream";
 import { styleText } from "node:util";
+import { copyWithSystem } from "./tui/clipboard.ts";
 
 export interface Out {
   write(chunk: string): unknown;
@@ -24,6 +25,8 @@ export interface Io {
   now: () => number;
   /** Opens an http(s) address in the system browser. */
   openUrl: (url: string) => Promise<void>;
+  /** Puts text on the system clipboard, where there is a way to. */
+  copy?: (text: string) => void;
 }
 
 export function systemIo(): Io {
@@ -38,6 +41,7 @@ export function systemIo(): Io {
     sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
     now: () => Date.now(),
     openUrl: (url) => openInBrowser(url, process.platform),
+    copy: (text) => copyWithSystem(text, process.platform, process.env),
   };
 }
 

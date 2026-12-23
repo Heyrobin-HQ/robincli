@@ -11,7 +11,7 @@
 - **Every model in one place.** Pick by id or let `auto` choose. `robin models` lists the price and capabilities of each.
 - **Project agent.** Once you trust a folder, RobinCLI reads it freely. Edits ask first unless you allow them for the project, and every shell command, delete and local tool call asks.
 - **Private mode.** With `--private`, requests are sealed to a model running in a confidential-computing enclave. Each answer's attestation is checked on your machine, and `robin verify` shows the evidence.
-- **A screen with a robin in it.** The robin turns to look while you type and acts out what the agent is doing: thinking, searching the web, reading, editing, running a command. It sits on your latest message instead of standing in front of it, and jumps when a turn is done. Hover over it, or pick it up and drop it.
+- **A screen with a robin in it.** The robin turns to look while you type and acts out what the agent is doing: thinking, searching the web, reading, editing, running a command. It sits on your latest message instead of standing in front of it, and jumps when a turn is done. Hover over it, or pick it up and drop it. Knock on it and it minds; keep knocking and it sees stars, spins, and drops off to sleep. When your allowance or credit runs out, it shows that too.
 - **Usage at a glance.** `robin usage` shows spend per day, per model and per key as charts, plus your plan allowance and credit left.
 - **Script friendly.** `-p` answers once and exits, reads stdin when piped, and supports `--output json` or `stream-json`. Exit codes are stable.
 - **Your tools.** Connect apps on your HeyRobin account (Notion, Robinhood and more) and local MCP servers for project work.
@@ -99,13 +99,15 @@ robin -p "summarise" --output json < notes.md
 
 ## The interactive screen
 
-The home screen shows your plan, your credit and how much of each allowance window is left. The footer keeps the tightest window in view. While a turn runs, the footer names the step ("Searching the web", "Editing jump.js") and the robin acts it out.
+The home screen shows your plan, your credit and how much of each allowance window is left. The footer keeps the tightest window in view, and says in red when a window is used up or the credit has run out. While a turn runs, the footer names the step ("Searching the web", "Editing jump.js") and the robin acts it out.
 
 | Input | What it does |
 | --- | --- |
 | Click a `▸` line | Open that step: the file read, or the command's output |
 | Wheel, Page Up / Page Down | Scroll the conversation |
-| Shift-drag | Select text (in most terminals) |
+| Drag over text | Select it; letting go copies it to the clipboard |
+| Double-click, triple-click | Copy a word or an address, or the whole line |
+| Shift-drag | The terminal's own selection (in most terminals) |
 | Esc | Stop the running turn |
 | Ctrl-C twice | Leave |
 
@@ -122,7 +124,7 @@ The animated screen needs a true-colour terminal of at least 60 columns by 20 ro
 | `HEYROBIN_CREDENTIAL_STORE` | Set to `file` to keep credentials in a file under `HEYROBIN_HOME` |
 | `HEYROBIN_CLASSIC` | Use the classic screen instead of the animated one |
 | `HEYROBIN_NO_MOTION` | Use the classic screen, without animation |
-| `HEYROBIN_NO_MOUSE` | Leave the mouse to the terminal, so text selects without Shift |
+| `HEYROBIN_NO_MOUSE` | Leave the mouse to the terminal, so its own selection works without Shift |
 | `HEYROBIN_PLAIN` | Use the plain prompt instead of the interactive screen |
 | `HEYROBIN_NO_UPDATE_CHECK` | Don't check for new versions |
 | `NO_COLOR` | Turn colour off |

@@ -179,6 +179,12 @@ export class Canvas {
     for (let x = Math.max(0, col); x < Math.min(this.cols, col + width); x += 1) this.set(row, x, " ", this.ink, bg, 0);
   }
 
+  /** A background under what a run of cells already says. */
+  tint(row: number, col: number, width: number, bg: number): void {
+    if (row < 0 || row >= this.rows) return;
+    for (let x = Math.max(0, col); x < Math.min(this.cols, col + width); x += 1) this.bg[row * this.cols + x] = bg;
+  }
+
   /** One letter, with its colours. */
   put(row: number, col: number, ch: string, fg: number, bg = CLEAR, at = 0): void {
     this.set(row, col, ch, fg, bg, at);

@@ -7,7 +7,7 @@ import { readdir } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, join, relative, resolve, sep } from "node:path";
 import { createInterface } from "node:readline";
-import { allowanceLines, type Catalog, readCatalog } from "./account.ts";
+import { allowanceLines, type Catalog, readCatalog, spentOf } from "./account.ts";
 import { appLines, connectTarget, findConnected, readApps, setAppEnabled } from "./apps.ts";
 import type { AgentMessage } from "./agent-turn.ts";
 import { EDIT_MODES, EFFORTS, type Args, type EditMode, type Effort } from "./args.ts";
@@ -160,6 +160,7 @@ export async function interactive(ctx: Ctx, settings: Settings, args: Args, star
       who: account?.account ? clean(account.account.label) : "",
       credit: account?.account ? dollars(account.account.available) : "",
       windows: (account?.allowance?.windows ?? []).map((window) => ({ kind: window.kind, used: window.used, resetsAt: window.resetsAt })),
+      spent: account ? spentOf(account) : null,
     };
   };
   const refreshAccount = async () => {

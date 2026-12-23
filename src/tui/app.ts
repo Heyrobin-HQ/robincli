@@ -92,6 +92,8 @@ export interface AccountFacts {
   who: string;
   credit: string;
   windows: { kind: string; used: number; resetsAt: string | null }[];
+  /** Why the account can take no more just now: the plan's allowance is used up, or its credit is. */
+  spent?: "limit" | "credit" | null;
 }
 
 export interface TuiOptions {
