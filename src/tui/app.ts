@@ -22,7 +22,7 @@ export interface Command {
   hint: string;
 }
 
-interface Key {
+export interface Key {
   name?: string;
   sequence?: string;
   ctrl?: boolean;
@@ -30,7 +30,7 @@ interface Key {
   shift?: boolean;
 }
 
-type Mode =
+export type Mode =
   | { kind: "input" }
   | { kind: "choose"; title: string; detail: string[]; facts: string[]; warning: string; choices: Choice[]; index: number; resolve: (key: string | null) => void }
   | { kind: "question"; label: string; editor: Editor; resolve: (text: string | null) => void };
@@ -86,6 +86,14 @@ export function elapsed(ms: number): string {
   return seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${String(seconds % 60).padStart(2, "0")}s`;
 }
 
+/** The account as the full-screen stage shows it: the plan, who it is, the credit as money, and how much of each allowance window is used (0 to 1). */
+export interface AccountFacts {
+  plan: string;
+  who: string;
+  credit: string;
+  windows: { kind: string; used: number; resetsAt: string | null }[];
+}
+
 export interface TuiOptions {
   commands: () => Command[];
   /** The right side of the status line: model, effort, mode, plan. */
@@ -96,19 +104,23 @@ export interface TuiOptions {
   cycleMode?: () => Promise<string | null>;
   /** What the terminal's window title names after "HeyRobin": the conversation, or the folder. */
   title?: () => string;
+  /** The folder the session works in, short, for the full-screen stage's footer. */
+  where?: () => string;
+  /** The account, for the full-screen stage's home screen and footer; null when nothing is known of it. */
+  account?: () => AccountFacts | null;
 }
 
 export class Tui {
   readonly paint: Paint;
   readonly screen: Screen;
   readonly prompter: Prompter;
-  private readonly io: Io;
-  private readonly options: TuiOptions;
-  private readonly editor = new Editor();
-  private mode: Mode = { kind: "input" };
+  protected readonly io: Io;
+  protected readonly options: TuiOptions;
+  protected readonly editor = new Editor();
+  protected mode: Mode = { kind: "input" };
   private waiting: ((text: string | null) => void) | null = null;
-  private readonly queue: string[] = [];
-  private running: { started: number; verb: string; past: string; tip: number; label: string | null; interrupt: () => void; tokens: number } | null = null;
+  protected readonly queue: string[] = [];
+  protected running: { started: number; verb: string; past: string; tip: number; label: string | null; interrupt: () => void; tokens: number } | null = null;
   /** Whether the screen moves (HEYROBIN_NO_MOTION and CI keep it still). */
   private readonly motion: boolean;
   /** The opening banner while it is live at the top, with what was printed under it meanwhile. */
@@ -119,21 +131,23 @@ export class Tui {
   private readonly log: string[] = [];
   /** The transcript screen while it is open: the first row shown (Infinity: the end), and lines printed meanwhile. */
   private pager: { top: number; held: string[]; dirty: boolean } | null = null;
-  private shortcuts = false;
+  protected shortcuts = false;
+  /** What Ctrl-O does, for the shortcuts panel. */
+  protected ctrlO = "the whole transcript";
   private example = 0;
-  private title = "";
-  private partial: string[] = [];
-  private pendingTool: string | null = null;
-  private notice: { text: string; until: number } | null = null;
+  protected title = "";
+  protected partial: string[] = [];
+  protected pendingTool: string | null = null;
+  protected notice: { text: string; until: number } | null = null;
   private lastCtrlC = 0;
-  private menuIndex = 0;
+  protected menuIndex = 0;
   private menuClosedFor: string | null = null;
   private fileItems: { query: string; items: string[] } = { query: "", items: [] };
   private timer: ReturnType<typeof setInterval> | null = null;
   private timerEvery = 0;
   private pasting = false;
-  private started = false;
-  private readonly onKey = (str: string | undefined, key: Key | undefined) => this.key(str, key ?? {});
+  protected started = false;
+  protected readonly onKey = (str: string | undefined, key: Key | undefined) => this.key(str, key ?? {});
   private readonly onResize = () => {
     if (this.pager) this.pager.dirty = true;
     this.draw();
@@ -332,7 +346,7 @@ export class Tui {
     this.draw();
   }
 
-  private key(str: string | undefined, key: Key): void {
+  protected key(str: string | undefined, key: Key): void {
     if (this.pager) return this.pagerKey(str, key);
     if (key.name === "paste-start") {
       this.pasting = true;
@@ -408,7 +422,7 @@ export class Tui {
     else if (str && !/^[\u0000-\u001f\u007f]$/.test(str) && !(key.sequence ?? "").startsWith("\u001b")) editor.insert(str);
   }
 
-  private menu(): { kind: "slash" | "file"; items: { label: string; hint: string; value: string }[] } | null {
+  protected menu(): { kind: "slash" | "file"; items: { label: string; hint: string; value: string }[] } | null {
     if (this.mode.kind !== "input") return null;
     const text = this.editor.text;
     if (this.menuClosedFor === text) return null;
@@ -481,10 +495,7 @@ export class Tui {
       else this.editor.del();
       return;
     }
-    if (key.ctrl && name === "l") {
-      this.io.stderr.write("\u001b[2J\u001b[3J\u001b[H");
-      return;
-    }
+    if (key.ctrl && name === "l") return this.wipe();
     if (name === "escape") {
       if (menu) this.menuClosedFor = this.editor.text;
       else if (this.running) this.running.interrupt();
@@ -549,6 +560,14 @@ export class Tui {
     }
   }
 
+  /** Ctrl-L: the terminal's screen and history go, and the live area is drawn again. */
+  protected wipe(): void {
+    this.io.stderr.write("\u001b[2J\u001b[3J\u001b[H");
+  }
+
+  /** A new conversation began (/clear): the full-screen stage empties itself; here the history stays as it is. */
+  clear(): void {}
+
   private leave(): void {
     const resolve = this.waiting;
     this.waiting = null;
@@ -556,7 +575,7 @@ export class Tui {
   }
 
   /** The window's title: HeyRobin, what the session is about, and a note while a turn runs. Written only on change. */
-  private setTitle(): void {
+  protected setTitle(): void {
     const about = clean(this.options.title?.() ?? "").replace(/\s+/g, " ").slice(0, 60);
     const title = `${this.running ? "♪ " : ""}HeyRobin${about ? ` · ${about}` : ""}`;
     if (title === this.title) return;
@@ -693,7 +712,7 @@ export class Tui {
   }
 
   /** The `?` panel: what each key does, in two columns where there is room. */
-  private shortcutRows(cols: number): string[] {
+  protected shortcutRows(cols: number): string[] {
     const p = this.paint;
     const keys: [string, string][] = [
       ["/", "commands"],
@@ -703,7 +722,7 @@ export class Tui {
       ["tab", "complete a command or a file"],
       ["ctrl-j", "new line (or alt-enter, or \\ then enter)"],
       ...(this.options.cycleMode ? [["shift-tab", "edits: ask, auto or plan"] as [string, string]] : []),
-      ["ctrl-o", "the whole transcript"],
+      ["ctrl-o", this.ctrlO],
       ["esc", "stop a turn"],
       ["ctrl-l", "clear the screen"],
       ["ctrl-c twice", "leave"],
@@ -716,7 +735,7 @@ export class Tui {
   }
 
   /** An approval or a pick: a rule, the question, what it is about, then numbered answers. */
-  private dialog(live: string[], mode: Extract<Mode, { kind: "choose" }>, cols: number): void {
+  protected dialog(live: string[], mode: Extract<Mode, { kind: "choose" }>, cols: number): void {
     const p = this.paint;
     const inner = Math.max(20, cols - 4);
     live.push(p.fg("brand", "─".repeat(cols - 1)));
@@ -738,7 +757,7 @@ export class Tui {
     live.push("", p.dim("  esc to cancel · ↑↓ to move · enter or a number to pick"));
   }
 
-  private openPager(): void {
+  protected openPager(): void {
     if (!this.started || this.mode.kind === "choose") return;
     this.freezeHero();
     this.shortcuts = false;

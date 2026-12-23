@@ -1,5 +1,5 @@
 /** The CLI's version. A test keeps it equal to package.json's. */
-export const VERSION = "0.1.0";
+export const VERSION = "0.1.1";
 
 /**
  * Which build this is. A test build never looks for updates on npm, where

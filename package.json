@@ -1,6 +1,6 @@
 {
   "name": "heyrobin",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "RobinCLI: HeyRobin in your terminal. Chat with any model, one-shot answers for scripts and pipes, and a project agent that asks before it acts.",
   "license": "MIT",
   "author": "HeyRobin",
@@ -18,11 +18,11 @@
   ],
   "homepage": "https://heyrobin.si",
   "bugs": {
-    "url": "https://github.com/heyrobin-dev/robincli/issues"
+    "url": "https://github.com/Heyrobin-HQ/robincli/issues"
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/heyrobin-dev/robincli.git"
+    "url": "https://github.com/Heyrobin-HQ/robincli.git"
   },
   "type": "module",
   "bin": {

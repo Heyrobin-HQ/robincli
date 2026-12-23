@@ -124,7 +124,7 @@ export function stripAnsi(text: string): string {
   return text.replace(ANSI, "");
 }
 
-function charWidth(code: number): number {
+export function charWidth(code: number): number {
   if (code < 32 || (code >= 0x7f && code < 0xa0)) return 0;
   if ((code >= 0x300 && code <= 0x36f) || (code >= 0x200b && code <= 0x200f) || code === 0xfe0f || (code >= 0xfe00 && code <= 0xfe0e)) return 0;
   if (
