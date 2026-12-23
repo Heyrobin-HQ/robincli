@@ -1,9 +1,11 @@
 /**
  * The robin that lives on the input line. It idles and fidgets, turns its back while you type and peeks over its
  * shoulder, and acts out what a turn is doing: it thinks, searches, reads, pecks out an edit, runs. When a turn ends
- * well it jumps for joy, into the ceiling. It notices the mouse: it looks up at the pointer, and it can be picked
- * up, carried and dropped. Poses and their timings come from the design reel (sprites.ts); times below are in the
- * reel's frames, sixty to a second.
+ * well it jumps for joy, into the ceiling. It notices the mouse: it looks up at the pointer, it can be picked up,
+ * carried and dropped, and a click is a knock on the head: a few in a row and it spins seven times round, sees stars,
+ * falls flat and sleeps it off. When the account can take no more (the plan's allowance is used up, or the credit
+ * is) it shows that too, instead of fidgeting. Poses and their timings come from the design reel (sprites.ts); times
+ * below are in the reel's frames, sixty to a second.
  *
  * It has a perch, the place it goes back to: the input line, or the top of the person's latest message when that is
  * in reach, so it does not stand in front of it. When the perch moves a little (the conversation scrolls) the robin
@@ -13,12 +15,16 @@
  * feet stand on (the first pixel row under the robin).
  */
 import type { Sprite as Shape } from "./cells.ts";
-import { dust, globe, lens, page, question, snooze, spark, thought } from "./props.ts";
+import { bang, battery, coin, dust, globe, lens, page, question, snooze, spark, stars, thought } from "./props.ts";
 import { type Pose, sprite, type Sprite } from "./sprites.ts";
 
 const FRAME = 1000 / 60;
 /** How fast a dropped robin speeds up, in pixels a second each second. */
 const GRAVITY = 480;
+
+/** How many knocks in a row put it out, and how long one is remembered. */
+const KNOCKS = 5;
+const GRUDGE = 4000;
 
 /** What a turn is doing, as far as the robin can act it out. */
 export type Activity = "think" | "search" | "fetch" | "read" | "write" | "run" | "tool" | "answer";
@@ -46,10 +52,12 @@ interface Step {
   then?: { at: number; pose: Pose; end?: number };
   /** Wings beating all the way: a flight too long for one leap. */
   flap?: boolean;
-  /** Falls under gravity until it lands, however long the step says. */
-  fall?: boolean;
+  /** Falls under gravity until it lands, however long the step says. "ground": past its perch, off which it tips. */
+  fall?: boolean | "ground";
   /** Stands for the way back to the perch from wherever the robin is when the step comes up. */
   home?: boolean;
+  /** Knocked silly: seeing stars, flat out asleep, or coming round. */
+  out?: "dizzy" | "asleep" | "waking";
 }
 
 const steps = (...list: [Pose, number, boolean?][]): Step[] => list.map(([pose, frames, flip]) => ({ pose, ms: frames * FRAME, ...(flip ? { flip } : {}) }));
@@ -97,6 +105,27 @@ const PARTS: Record<Exclude<Activity, "answer">, Step[]> = {
   tool: steps(["bob", 26], ["idleHappy", 8], ["idle", 30], ["wink", 14]),
 };
 
+const marked = (out: Step["out"], list: Step[]): Step[] => list.map((step) => ({ ...step, out }));
+const round = (frames: number): [Pose, number][] => [["front", frames], ["sideL", frames], ["back", frames], ["sideR", frames]];
+
+/** Coming round: an eye opens, it sits up, shakes its head. */
+const WAKING = marked("waking", steps(["flatOpen", 18], ["dazed", 22], ["sideR", 7], ["sideL", 7], ["sideR", 7], ["idleHappy", 14]));
+/** It tips off whatever it stood on, lands flat on its face, and sleeps until something wakes it or it has slept enough. */
+const DROPPED: Step[] = [{ pose: "fall", ms: 0, fall: "ground", out: "dizzy" }, ...marked("dizzy", steps(["flatX", 18])), ...marked("asleep", steps(["flat", 1200])), ...WAKING];
+/** Knocked silly: seven times round, fast in the middle, then it sways with its eyes crossed, and drops. */
+const DIZZY = [...marked("dizzy", steps(["squatTight", 8], ...[6, 5, 3, 3, 3, 5, 8].flatMap(round), ["bonk", 20], ["dazed", 9], ["bonk", 22], ["dazed", 8], ["bonk", 16])), ...DROPPED];
+/** What a knock does, by how many there have been: a start, a scowl, a daze, a worse daze. */
+const KNOCKED: Step[][] = [steps(["squat", 6], ["alert", 20]), steps(["squat", 6], ["annoyed", 28]), steps(["crouch", 8], ["dazed", 30]), steps(["crouch", 6], ["dazed", 12], ["bonk", 9], ["dazed", 24])];
+
+/**
+ * With nothing left to work with it does not fidget. The plan's allowance used up: flat out, an eye opening now and
+ * then to see whether it is back. No credit: it looks at where the coin should be, pecks at it, and sighs.
+ */
+const SPENT: Record<"limit" | "credit", Step[]> = {
+  limit: steps(["flat", 190], ["flatOpen", 36], ["flat", 24], ["flatOpen", 14]),
+  credit: steps(["watchLow", 56], ["peck", PECK], ["watchLow", 16], ["peck", PECK], ["watchLow", 30], ["sleepy", 64], ["idle", 26]),
+};
+
 const eased = (kind: Step["ease"], p: number): number => (kind === "in" ? p * p : kind === "out" ? 1 - (1 - p) ** 2 : p);
 
 export interface BirdView {
@@ -110,6 +139,8 @@ export interface Extra {
   sprite: Shape;
   x: number;
   y: number;
+  /** Drawn over the robin rather than behind it. */
+  over?: boolean;
 }
 
 export class Bird {
@@ -141,7 +172,14 @@ export class Bird {
   private gazeLow = false;
   private cheers = 0;
   private pointer: { x: number; y: number; at: number } | null = null;
-  private grab: { dx: number; dy: number; at: number; moved: number; x: number; y: number; on: Bird["on"] } | null = null;
+  private grab: { dx: number; dy: number; at: number; moved: number; x: number; y: number; on: Bird["on"]; out: Step["out"]; lying: boolean } | null = null;
+  /** Knocks taken lately, when the last one was, and where it landed. */
+  private knocks = 0;
+  private knockAt = 0;
+  private knockPlace = { x: 0, y: 0 };
+  /** Why the account can take no more, if it cannot, and since when the robin has known. */
+  private spent: "limit" | "credit" | null = null;
+  private spentSince = 0;
   private readonly random: () => number;
 
   constructor(now: number, random: () => number = Math.random) {
@@ -174,12 +212,24 @@ export class Bird {
     }
     // Its place is now somewhere else. Whatever small thing it was doing stops; a leap in the air is finished first.
     if (this.on === "perch") this.on = "air";
-    if (!this.grab && !this.moving()) this.script = [];
+    if (!this.grab && !this.moving()) this.stir(this.last);
   }
 
   /** Whether it is in the middle of something, so the screen should redraw often. */
   lively(now: number): boolean {
-    return this.grab !== null || this.script.length > 0 || now - this.lastStir < 400;
+    return this.grab !== null || (this.script.length > 0 && this.outcold() !== "asleep") || now - this.lastStir < 400;
+  }
+
+  /** Knocked silly, and how far along: seeing stars, asleep on the floor, or coming round. */
+  private outcold(): Step["out"] {
+    return this.script[this.at]?.out;
+  }
+
+  /** Something wants its attention: asleep or seeing stars, it comes round first; anything else it was doing stops. */
+  private stir(now: number): void {
+    const out = this.outcold();
+    if (!out) this.script = [];
+    else if (out !== "waking") this.play(WAKING, now);
   }
 
   /** Whether it is moving from place to place, which wants every frame there is. */
@@ -188,7 +238,7 @@ export class Bird {
   }
 
   asleep(now: number): boolean {
-    return this.mood === "idle" && !this.script.length && now - this.lastStir > 90_000;
+    return this.mood === "idle" && !this.script.length && !this.spent && now - this.lastStir > 90_000;
   }
 
   private moving(): boolean {
@@ -228,8 +278,17 @@ export class Bird {
     this.lastStir = now;
     if (this.grab || this.moving()) return;
     // Whatever small thing it was doing gives way to the new part.
-    if (was !== "working" || mood !== "idle") this.script = [];
-    if (mood === "asking") this.play(steps(["alert", 20]), now);
+    if (was !== "working" || mood !== "idle") this.stir(now);
+    if (mood === "asking" && !this.outcold()) this.play(steps(["alert", 20]), now);
+  }
+
+  /** Whether the account can take another message: the plan's allowance is used up, the credit is, or all is well. */
+  setSpent(spent: Bird["spent"], now: number): void {
+    if (spent === this.spent) return;
+    this.spent = spent;
+    this.spentSince = now;
+    this.lastStir = now;
+    if (this.mood === "idle" && !this.grab && !this.moving() && !this.outcold()) this.script = [];
   }
 
   /** What the turn is doing now. */
@@ -239,7 +298,7 @@ export class Bird {
     this.activitySince = now;
     this.lastStir = now;
     // A small reaction it was in the middle of gives way; a flight does not.
-    if (this.mood === "working" && !this.grab && !this.moving()) this.script = [];
+    if (this.mood === "working" && !this.grab && !this.moving()) this.stir(now);
   }
 
   /** New output appeared, above or below the robin's eye line. */
@@ -257,7 +316,7 @@ export class Bird {
   /** The turn is over: joy, or a sulk. `ceiling` is the highest the robin can go. */
   finish(ok: boolean, now: number, ceiling = 0): void {
     this.lastStir = now;
-    if (this.grab || this.moving() || this.away()) return;
+    if (this.grab || this.moving() || this.away() || this.outcold()) return;
     if (!ok) {
       this.play(steps(["annoyed", 30], ["dazed", 18]), now);
       return;
@@ -339,8 +398,11 @@ export class Bird {
   /** The mouse button went down; true when it took hold of the robin. */
   press(x: number, y: number, now: number): boolean {
     if (!this.placed || !this.over(x, y)) return false;
+    const lying = this.pose === "flat" || this.pose === "flatX" || this.pose === "flatOpen";
+    this.grab = { dx: x - this.x, dy: y - this.y, at: now, moved: now, x: this.x, y: this.y, on: this.on, out: this.outcold(), lying };
     this.script = [];
-    this.grab = { dx: x - this.x, dy: y - this.y, at: now, moved: now, x: this.x, y: this.y, on: this.on };
+    this.knockPlace = { x, y };
+    this.knockAt = now;
     this.on = "air";
     this.pointer = { x, y, at: now };
     this.lastStir = now;
@@ -353,22 +415,48 @@ export class Bird {
     if (!grab) return;
     this.grab = null;
     this.lastStir = now;
-    // A click that never lifted it is a pat on the head.
+    // A click that never lifted it is a knock on the head.
     if (now - grab.at < 350 && Math.abs(this.x - grab.x) < 1.5 && Math.abs(this.y - grab.y) < 1.5) {
       this.x = grab.x;
       this.y = grab.y;
       this.on = grab.on;
-      this.play([...steps(["idleHappy", 14], ["bob", 12], ["happyClosed", 16]), HOME], now);
+      this.knock(grab.out, now);
       return;
     }
+    this.knocks = 0;
     this.play([{ pose: "fall", ms: 0, fall: true }, ...steps(["flat", 15], ["flatOpen", 9], ["annoyed", 14], ["sideRHappy", 12]), HOME], now);
   }
 
-  /** What a falling robin lands on: its perch when it is over it and started above it, or else the ground. */
-  private landing(): { y: number; on: "perch" | "ground" } {
+  /**
+   * A knock on the head. Each one in a row is taken worse than the last, and the fifth knocks it silly. Asleep on
+   * the floor it wakes with a start; already seeing stars, it drops where it stands.
+   */
+  private knock(was: Step["out"], now: number): void {
+    if (was === "asleep") {
+      this.knocks = 0;
+      this.play(WAKING, now);
+      return;
+    }
+    if (was === "dizzy") {
+      this.play(DROPPED, now);
+      return;
+    }
+    this.knocks += 1;
+    // Caught in the air (a leap, a flight home), it comes down first rather than hang where the click found it.
+    const down: Step[] = this.on === "air" ? [{ pose: "fall", ms: 0, fall: true }] : [];
+    if (this.knocks >= KNOCKS) {
+      this.knocks = 0;
+      this.play([...down, ...DIZZY], now);
+      return;
+    }
+    this.play([...down, ...KNOCKED[Math.min(this.knocks, KNOCKED.length) - 1]!, HOME], now);
+  }
+
+  /** What a falling robin lands on: its perch when it is over it and started above it (unless it is `past` it), or else the ground. */
+  private landing(past = false): { y: number; on: "perch" | "ground" } {
     const perch = this.perch;
     const middle = this.x + 16;
-    if (perch.y < this.ground - 0.5 && this.from.y <= perch.y && middle >= perch.left && middle <= perch.right) return { y: perch.y, on: "perch" };
+    if (!past && perch.y < this.ground - 0.5 && this.from.y <= perch.y && middle >= perch.left && middle <= perch.right) return { y: perch.y, on: "perch" };
     return { y: this.ground, on: Math.abs(perch.y - this.ground) < 0.5 ? "perch" : "ground" };
   }
 
@@ -376,10 +464,13 @@ export class Bird {
   tick(now: number): void {
     const dt = Math.min(100, now - this.last) / 1000;
     this.last = now;
+    if (this.knocks && now - this.knockAt > GRUDGE) this.knocks = 0;
     if (this.grab) {
       const still = now - this.grab.moved;
       this.flip = false;
-      this.pose = now - this.grab.at < 250 ? "lifted" : still > 1300 ? "held" : still > 380 ? "liftedHappy" : "carried";
+      // The first quarter second it is pressed down where it is: a click is over by then, and looks like the knock it is.
+      const put = Math.abs(this.x - this.grab.x) < 1.5 && Math.abs(this.y - this.grab.y) < 1.5;
+      this.pose = now - this.grab.at < 250 ? (!put ? "lifted" : this.grab.lying ? "flatOpen" : "squatTight") : still > 1300 ? "held" : still > 380 ? "liftedHappy" : "carried";
       return;
     }
     while (this.script.length) {
@@ -399,7 +490,7 @@ export class Bird {
         this.on = "air";
         this.speed += GRAVITY * dt;
         this.y += this.speed * dt;
-        const land = this.landing();
+        const land = this.landing(step.fall === "ground");
         if (this.y < land.y) return;
         this.y = land.y;
         this.on = land.on;
@@ -484,6 +575,12 @@ export class Bird {
       this.pose = now - this.lastKey > 1500 ? "backPeek" : this.turnOf(TYPING, now - this.moodSince).pose;
       return;
     }
+    if (this.spent) {
+      const step = this.turnOf(SPENT[this.spent], now - this.spentSince);
+      this.pose = step.pose;
+      this.flip = step.flip ?? false;
+      return;
+    }
     const pointer = this.pointer;
     if (pointer && now - pointer.at < 2500 && this.over(pointer.x, pointer.y, 14)) {
       // On its head it looks straight up; anywhere else near, it stares.
@@ -516,7 +613,10 @@ export class Bird {
   /** The pose to draw and where its top left goes. */
   view(): BirdView {
     const shape = sprite(this.pose, this.flip);
-    return { sprite: shape, x: Math.round(this.x) + shape.dx, y: Math.round(this.y) - shape.h };
+    // A knock shakes it for a moment.
+    const since = this.last - this.knockAt;
+    const jolt = !this.grab && since >= 0 && since < 200 ? (Math.floor(since / 50) % 2 ? 1 : -1) : 0;
+    return { sprite: shape, x: Math.round(this.x) + shape.dx + jolt, y: Math.round(this.y) - shape.h };
   }
 
   /**
@@ -524,12 +624,30 @@ export class Bird {
    * (props.ts). Nothing while it is in the air or in someone's hand.
    */
   extras(now: number): Extra[] {
-    if (this.grab || this.moving() || this.away()) return [];
+    // Where a knock landed, for as long as it smarts.
+    const smart = now - this.knockAt;
+    const hit: Extra[] = this.knockAt && smart < 240 ? [{ sprite: bang(smart), x: this.knockPlace.x - 5, y: this.knockPlace.y - 3, over: true }] : [];
+    // Nothing about it while it is carried or on its way somewhere; knocked silly, its stars and z's go where it goes.
+    const busy = this.grab !== null || (!this.outcold() && (this.moving() || this.away()));
+    return busy ? hit : [...hit, ...this.about(now)];
+  }
+
+  private about(now: number): Extra[] {
     const x = Math.round(this.x);
     const y = Math.round(this.y);
+    const out = this.outcold();
+    // Stars go round its head from the knock that did it until it drops.
+    if (out === "dizzy") return this.pose === "flatX" ? [] : [{ sprite: stars(now - this.knockAt), x: x - 1, y: y - sprite(this.pose).h - 8 }];
+    if (out === "asleep") return [{ sprite: snooze(now - this.since), x: x + 28, y: y - 22 }];
+    if (out) return [];
     // Beside the head, not over it: a tall question leaves little room above.
     if (this.mood === "asking") return [{ sprite: question(), x: x + 30, y: y - 23 + (Math.floor((now - this.moodSince) / 420) % 2) }];
-    if (this.mood === "idle") return this.pose === "sleepy" && !this.script.length ? [{ sprite: snooze(now - this.lastStir), x: x + 24, y: y - 31 }] : [];
+    if (this.mood === "idle") {
+      if (this.script.length) return [];
+      if (this.spent === "limit") return [{ sprite: battery(now - this.spentSince), x: x + 9, y: y - 19 }];
+      if (this.spent === "credit") return [{ sprite: coin(now - this.spentSince), x: x - 16 + (this.pose === "peck" ? -1 : 0), y: y - 6 }];
+      return this.pose === "sleepy" ? [{ sprite: snooze(now - this.lastStir), x: x + 24, y: y - 31 }] : [];
+    }
     if (this.mood !== "working") return [];
     const age = now - this.activitySince;
     switch (this.activity) {
