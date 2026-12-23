@@ -3,7 +3,7 @@
 **HeyRobin in your terminal.** Chat with any model on your HeyRobin account, get one-shot answers in scripts and pipes, and let an agent work on the files in your project. Every edit, command and tool call waits for your approval.
 
 <p align="center">
-  <img src="https://cdn.jsdelivr.net/npm/heyrobin@latest/assets/robincli.svg" alt="RobinCLI: HeyRobin in your terminal" width="860">
+  <img src="https://cdn.jsdelivr.net/npm/heyrobin@latest/assets/robincli.gif" alt="RobinCLI in a terminal: a pixel robin sits on the input panel while a question is typed, a file is edited and a test is run" width="860">
 </p>
 
 ## Features
@@ -11,6 +11,7 @@
 - **Every model in one place.** Pick by id or let `auto` choose. `robin models` lists the price and capabilities of each.
 - **Project agent.** Once you trust a folder, RobinCLI reads it freely. Edits ask first unless you allow them for the project, and every shell command, delete and local tool call asks.
 - **Private mode.** With `--private`, requests are sealed to a model running in a confidential-computing enclave. Each answer's attestation is checked on your machine, and `robin verify` shows the evidence.
+- **A screen with a robin in it.** The robin turns to look while you type, waits while a turn runs and jumps when it is done. Hover over it, or pick it up and drop it.
 - **Usage at a glance.** `robin usage` shows spend per day, per model and per key as charts, plus your plan allowance and credit left.
 - **Script friendly.** `-p` answers once and exits, reads stdin when piped, and supports `--output json` or `stream-json`. Exit codes are stable.
 - **Your tools.** Connect apps on your HeyRobin account (Notion, Robinhood and more) and local MCP servers for project work.
@@ -96,6 +97,18 @@ robin -p "summarise" --output json < notes.md
 | `5` | Out of allowance or credit |
 | `130` | Interrupted |
 
+## The interactive screen
+
+| Input | What it does |
+| --- | --- |
+| Click a `▸` line | Open that step: the file read, or the command's output |
+| Wheel, Page Up / Page Down | Scroll the conversation |
+| Shift-drag | Select text (in most terminals) |
+| Esc | Stop the running turn |
+| Ctrl-C twice | Leave |
+
+The animated screen needs a true-colour terminal of at least 60 columns by 20 rows. Anywhere else, and in CI, RobinCLI opens on the classic screen. Set `HEYROBIN_CLASSIC=1` to always use the classic screen.
+
 ## Configuration
 
 | Variable | Purpose |
@@ -105,7 +118,9 @@ robin -p "summarise" --output json < notes.md
 | `HEYROBIN_SERVER_URL` | Another HeyRobin server |
 | `HEYROBIN_HOME` | Where settings and saved conversations live (default `~/.heyrobin`) |
 | `HEYROBIN_CREDENTIAL_STORE` | Set to `file` to keep credentials in a file under `HEYROBIN_HOME` |
-| `HEYROBIN_NO_MOTION` | Open on a still screen, without animation |
+| `HEYROBIN_CLASSIC` | Use the classic screen instead of the animated one |
+| `HEYROBIN_NO_MOTION` | Use the classic screen, without animation |
+| `HEYROBIN_NO_MOUSE` | Leave the mouse to the terminal, so text selects without Shift |
 | `HEYROBIN_PLAIN` | Use the plain prompt instead of the interactive screen |
 | `HEYROBIN_NO_UPDATE_CHECK` | Don't check for new versions |
 | `NO_COLOR` | Turn colour off |
