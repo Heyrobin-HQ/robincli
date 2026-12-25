@@ -2,6 +2,8 @@
 
 **HeyRobin in your terminal.** Chat with any model on your HeyRobin account, get one-shot answers in scripts and pipes, and let an agent work on the files in your project. Every edit, command and tool call waits for your approval.
 
+HeyRobin's API accepts x402 payments in USDG on Robinhood Chain (chain ID 4663).
+
 <p align="center">
   <img src="assets/robincli.gif" alt="RobinCLI in a terminal: a pixel robin thinks, searches the web, edits a file and runs a test, then hops onto the next message" width="860">
 </p>
