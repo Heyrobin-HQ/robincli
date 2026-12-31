@@ -1583,8 +1583,12 @@ class Reader {
     return finds.every(({ isAll }) => isAll) ? finds.flatMap(({ paths }) => paths) : undefined;
   }
 
+  /** The project and the temporary folders. On a Mac /tmp is a link, so what it leads to is one of them too. */
+  private get grounds(): string[] {
+    return [this.root, real(tmpdir()), resolve("/tmp"), real(resolve("/tmp"))];
+  }
   /** Whether a real path is the agent's own ground. */
-  private readonly isFree = (path: string): boolean => deviceOf(path) === "stream" || [this.root, real(tmpdir()), resolve("/tmp")].some((dir) => within(dir, path));
+  private readonly isFree = (path: string): boolean => deviceOf(path) === "stream" || this.grounds.some((dir) => within(dir, path));
   /** Something goes. `isByName`: of a link the link itself, and not what it leads to (links.ts). */
   private leaves(given: Arg, whole?: string, isByName = false): void {
     const arg = this.fits(given);
@@ -1704,7 +1708,7 @@ class Reader {
     // Of a pattern in the word itself Bash takes the one folder that fits, and with more than one it stays where it is. A variable holds one after the other.
     const isOne = isPattern && isAll && fitting.length === 1 && wanted.guess !== "name" && /[*?[(]/.test(bare(to.typed));
     const all = isOne ? [standing(real(fitting[0]!))] : typed;
-    const isOwn = (path: string) => [this.root, real(tmpdir()), resolve("/tmp")].some((dir) => within(dir, path));
+    const isOwn = (path: string) => this.grounds.some((dir) => within(dir, path));
     // One of several is as good as the other while all of them are the agent's own ground.
     const stand = all.length === 1 || all.every((each) => each !== undefined && isOwn(each.at)) ? all[0] : undefined;
     // With CDPATH a bare name can be a folder elsewhere.
@@ -1944,7 +1948,11 @@ class Reader {
       if (OWN_MODE.has(name) ? !has(options, /^(check|diff)$/) : has(options, mode)) {
         const isScript = /^(sed|perl|ruby)$/.test(name);
         const hasScript = name === "sed" ? has(options, /^(e|f|expression|file)$/) : has(options, /^(e|E|f|expression|file)$/);
-        const files = isScript && !hasScript ? options.rest.slice(1) : options.rest;
+        // The sed of a Mac takes the word behind a bare -i as the end of a copy's name: sed -i '' /x/d a.txt.
+        const bare = process.platform === "darwin" && name === "sed" ? self.args.findIndex((word) => /^-[a-zA-Z]*i$/.test(word)) : -1;
+        const ending = bare < 0 ? undefined : self.args[bare + 1];
+        const isEnding = ending !== undefined && /^(\.\w*)?$/.test(ending) && one(options.rest[0]) === ending;
+        const files = options.rest.slice((isEnding ? 1 : 0) + (isScript && !hasScript ? 1 : 0));
         for (const arg of files) this.write({ ...arg, adds: true, ...(folderly(this.paths(arg).paths) ? { loose: true } : {}) }, "program", whole);
       }
       if (name === "sed") {

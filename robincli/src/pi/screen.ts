@@ -283,7 +283,7 @@ export class Screen {
         if (this.pi && this.ctx && this.look) this.applyRename(this.pi, this.ctx, this.look, name);
       },
       onSay: (text, ink) => this.look?.say(text, ink),
-      onShutdown: async (reason) => {
+      onShutdown: async (reason, tell) => {
         this.closingReason = reason;
         const ctx = this.ctx;
         const quitLine = reason === "exit" && ctx ? formatQuitLine(ctx.sessionManager, this.options.home, (text) => this.options.keys.told(text, ""), this.options.beside?.startedIn) : undefined;
@@ -295,6 +295,7 @@ export class Screen {
             .map((line) => line.replace(/^(?:\x1b\]133;[ABC](?:\x07|\x1b\\))+/, ""));
           if (lines.length) transcript = `${lines.join("\x1b[0m\r\n")}\x1b[0m\r\n`;
         }
+        if (quitLine || transcript) tell?.({ ...(quitLine ? { quitLine } : {}), ...(transcript ? { transcript } : {}) });
         const renderer = host.renderer as unknown as { stopped: boolean; cancelRenderTimer(): void; exitRestoreHandler?: () => void };
         renderer.stopped = true;
         renderer.cancelRenderTimer();
@@ -314,7 +315,6 @@ export class Screen {
         this.composer?.dispose();
         this.composer = undefined;
         this.look?.dispose();
-        return quitLine || transcript ? { ...(quitLine ? { quitLine } : {}), ...(transcript ? { transcript } : {}) } : undefined;
       },
       onForceKill: () => this.options.cleanup?.(),
     };

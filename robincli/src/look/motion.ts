@@ -11,7 +11,8 @@ const QUESTIONS: Partial<Record<NodeJS.Platform, { file: string; args: string[];
 /** Whether the person asked their system for less motion. Where it can't be asked, nothing is answered and the last wish stays. */
 export function prefersLessMotion(answer: (less: boolean) => void) {
   const question = QUESTIONS[process.platform];
-  if (process.env.REDUCED_MOTION) answer(true);
+  const said = process.env.REDUCED_MOTION;
+  if (said) answer(said !== "0");
   else if (question) execFile(question.file, question.args, { windowsHide: true, timeout: 2000 }, (error, output) => {
     if (!error) answer(question.wantsLess(output));
   });

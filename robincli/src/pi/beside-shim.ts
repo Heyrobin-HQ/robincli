@@ -2,7 +2,7 @@
 import { StringDecoder } from "node:string_decoder";
 import type { ProgramStatus } from "@earendil-works/pi-tui";
 import type { ThemeId } from "../look/themes.ts";
-import { type BesideDesk, type ChatHooks, type ChatSummary, type ChildMessage, parseWindowMessage, type WireColors, type WireOpenRequest } from "./beside-protocol.ts";
+import { type BesideDesk, type ChatHooks, type ChatSummary, type ChildMessage, parseWindowMessage, type ShutdownOutput, type WireColors, type WireOpenRequest } from "./beside-protocol.ts";
 import type { OpenChat } from "./screen/open-chats.ts";
 
 /** Global terminal-mode and query sequences owned by the window process, never emitted by a child. */
@@ -40,15 +40,16 @@ export async function beginBesideChild(): Promise<BesideChild> {
     const code = reason === "lost" ? 129 : 0;
     if (!hooks) return process.exit(code);
     setTimeout(() => { hooks?.onForceKill?.(); process.exit(code); }, 2_000).unref();
-    void hooks.onShutdown(reason).then(
-      async (out) => {
-        let sent = false;
-        if (reason === "exit" && out) {
-          const clean = out.transcript?.replace(STRIP_MODES, "");
-          if (clean) { await sendDone({ type: "transcript", text: clean }); sent = true; }
-          if (out.quitLine) { await sendDone({ type: "quit-line", line: out.quitLine }); sent = true; }
-        }
-        setTimeout(() => process.exit(code), sent ? 25 : 0);
+    const told: Promise<void>[] = [];
+    const tell = (out: ShutdownOutput) => {
+      const clean = out.transcript?.replace(STRIP_MODES, "");
+      if (clean) told.push(sendDone({ type: "transcript", text: clean }));
+      if (out.quitLine) told.push(sendDone({ type: "quit-line", line: out.quitLine }));
+    };
+    void hooks.onShutdown(reason, tell).then(
+      async () => {
+        await Promise.all(told);
+        setTimeout(() => process.exit(code), told.length ? 25 : 0);
       },
       () => { hooks?.onForceKill?.(); process.exit(code); },
     );

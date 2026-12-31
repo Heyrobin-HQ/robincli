@@ -155,6 +155,8 @@ export function withFallback(primary: SecretStore, file: SecretStore, warn: (tex
       } catch {
         if (!warned) warn(`The ${primary.kind} store is not available, so the credential is kept in an owner-only file under the HeyRobin folder.`);
         warned = true;
+        // A read asks the primary first: what it kept before would hide the newer one in the file.
+        await primary.remove(account).catch(() => undefined);
         await file.set(account, secret);
       }
     },

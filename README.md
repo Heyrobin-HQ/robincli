@@ -51,7 +51,7 @@ npm install -g heyrobin
 
 | | |
 | --- | --- |
-| **System** | Windows x64, or Linux x64 and arm64 with glibc. There is no version for macOS yet. |
+| **System** | Windows x64, macOS on Apple silicon and Intel, or Linux x64 and arm64 with glibc. |
 | **Node.js** | 18 or newer, for npm. RobinCLI brings the Node.js it runs on. |
 | **Account** | A HeyRobin account. `robin` signs you in through your browser. |
 
@@ -63,7 +63,7 @@ npm install -g heyrobin
 npm install -g heyrobin
 ```
 
-**Linux**
+**macOS and Linux**
 
 ```sh
 npm install -g --allow-scripts=heyrobin heyrobin
@@ -72,8 +72,6 @@ npm install -g --allow-scripts=heyrobin heyrobin
 You get `robin`, and `heyrobin` as a second name for the same program.
 
 **Coming from 0.1?** From 0.2.0 on, RobinCLI is a new program under the same name. `npm install -g heyrobin@latest` brings it, and you stay signed in. The older program is in this repository's history.
-
-**On a Mac**, stay on the older program for now: `npm install -g heyrobin@0.1.2`.
 
 **Coming from the `robincode` package?** It is this program under its earlier name, and your chats and settings come along. Both install a command called `robin`, so remove that one first:
 
@@ -187,7 +185,7 @@ npm install -g heyrobin@latest
 npm uninstall -g heyrobin
 ```
 
-On Linux, add `--allow-scripts=heyrobin` when you update. Your chats and settings stay in `~/.robincode`; delete that folder to remove them.
+On macOS and Linux, add `--allow-scripts=heyrobin` when you update. Your chats and settings stay in `~/.robincode`; delete that folder to remove them.
 
 ## Troubleshooting
 

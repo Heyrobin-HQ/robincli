@@ -41,7 +41,8 @@ export type ChatHooks = {
   onVisible(on: boolean, focused: boolean): void; onFocus(on: boolean): void;
   onColors(colors: WireColors, scheme: "dark" | "light"): void; onList(): void;
   onTrust(cwd: string): void; onRename(name: string): void; onSay(text: string, ink?: "ink" | "careful"): void;
-  onShutdown(reason: "close" | "exit" | "lost"): Promise<ShutdownOutput | undefined>; onForceKill?(): void;
+  /** `tell` gets what stays in the terminal before the rest is closed, which can take longer than a chat is given. */
+  onShutdown(reason: "close" | "exit" | "lost", tell?: (out: ShutdownOutput) => void): Promise<void>; onForceKill?(): void;
 };
 
 export type BesideDesk = {

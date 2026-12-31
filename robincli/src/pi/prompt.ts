@@ -25,6 +25,8 @@ const RULES = [
   ...(together ? ["Make independent calls in the same step."] : []),
   "Check paths before recursive deletion. Never delete or move outside the project.",
   "Commit or push only when asked.",
+  // Models write for Linux: `sed -i s/a/b/ a.txt` fails on a Mac.
+  ...(process.platform === "darwin" ? ["On macOS sed and date are BSD's, and timeout is missing."] : []),
 ];
 /** Somebody who asked for a page wants to see it. In a folder that nobody has vouched for the command is a question first. */
 const SHOW = "After making a new HTML page, open it for the user.";

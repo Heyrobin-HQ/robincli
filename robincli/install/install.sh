@@ -24,8 +24,8 @@ main() {
     Linux) os=linux ;;
     *) fail "RobinCLI has no file for $(uname -s)." ;;
   esac
-  # Nobody has run it on a real Mac. Take this line out, and pack.mjs's, on the day somebody has.
-  [ "$os" != darwin ] || fail "RobinCLI runs on Windows and Linux."
+  # Macs get it from npm. This line has not been tried on one: take the next out, and pack.mjs's, when it has.
+  [ "$os" != darwin ] || fail "On a Mac, install RobinCLI with npm: npm install -g --allow-scripts=heyrobin heyrobin"
   case "$(uname -m)" in
     x86_64 | amd64) cpu=x64 ;;
     arm64 | aarch64) cpu=arm64 ;;

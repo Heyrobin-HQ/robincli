@@ -71,7 +71,7 @@ export function mountScreen(tui: TUI, look: Look): Transcript | undefined {
   };
   // Pi preserves a scroll anchor across resizes, even when the last line is already in view.
   // Omit the jump row when removing that row would itself reveal the rest of the chat.
-  let jumpHeight = 0;
+  let [jumpHeight, isJumpDrawn] = [0, false];
   const showsJump = () => inChat() && !look.leaving && !scroll.isFollowingEnd &&
     scroll.scrollTop + scroll.viewportHeight + jumpHeight < scroll["contentHeight"];
   const jump = jumpRow(look, scroll);
@@ -84,7 +84,11 @@ export function mountScreen(tui: TUI, look: Look): Transcript | undefined {
     const before = showsJump();
     update(contentHeight, viewportHeight, requestRender);
     jumpHeight = Number(before && !besideBird());
-    if (showsJump() !== before) requestRender();
+    // After a scroll alone Pi takes the box from the frame before, and this row is a part of it.
+    if (showsJump() !== isJumpDrawn) {
+      isJumpDrawn = !isJumpDrawn;
+      tui.requestRender();
+    }
   };
   const dock = new VStack([
     { component: shellOutput, shrink: 1, minSize: 0 },

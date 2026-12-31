@@ -279,8 +279,10 @@ export class BesideWindow implements BesideDesk {
       if (slot.kind === "first") { if (this.firstAlive) { this.firstAlive = false; await this.first.onShutdown(reason); } return; }
       const { child } = slot;
       if (!child || child.exitCode !== null || child.signalCode !== null) return;
-      this.sendChild(slot, { type: "shutdown", reason });
-      try { child.stdin?.end(); } catch { /* Closed. */ }
+      // The end of its input takes another way than this word and can come first. The chat would think its window is gone,
+      // and say nothing of what stays in the terminal. So only a chat that no word reaches is told that way.
+      if (child.connected) this.sendChild(slot, { type: "shutdown", reason });
+      else try { child.stdin?.end(); } catch { /* Closed. */ }
       const done = slot.exited ?? Promise.resolve();
       const timed = await Promise.race([done.then(() => false), new Promise<boolean>((r) => setTimeout(r, CLOSE_WAIT_MS, true))]);
       if (timed && child.exitCode === null && child.signalCode === null && child.pid) {

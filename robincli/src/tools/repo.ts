@@ -8,7 +8,7 @@ import { execFile } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { open, readdir } from "node:fs/promises";
 import { homedir } from "node:os";
-import { basename, delimiter, dirname, isAbsolute, join, resolve } from "node:path";
+import { basename, delimiter, dirname, isAbsolute, join, posix, resolve } from "node:path";
 import { promisify } from "node:util";
 import { computerOf, farOf, isLink, look, projectRoot, real, within } from "./paths.ts";
 
@@ -151,11 +151,18 @@ const ALONE = { LC_ALL: "C", GIT_ALLOW_PROTOCOL: "none", GIT_NO_LAZY_FETCH: "1",
 const run = async (git: string, at: string, args: string[], timeout: number, extraEnv?: NodeJS.ProcessEnv): Promise<string> =>
   (await promisify(execFile)(git, [...QUIET, ...args], { cwd: at, env: { ...process.env, ...extraEnv, ...ALONE }, timeout, maxBuffer: 16 * 1024 * 1024, windowsHide: true })).stdout;
 
+/** Where a Mac keeps the Git that comes with Apple's tools: those the person has chosen, then the usual places. */
+const appleGits = () => [process.env.DEVELOPER_DIR, "/var/db/xcode_select_link", "/Library/Developer/CommandLineTools", "/Applications/Xcode.app/Contents/Developer"].flatMap((dir) => (dir ? [posix.join(dir, "usr/bin/git")] : []));
+/** /usr/bin/git on a Mac only looks for the real one: slowly at first, and without Apple's tools it opens a window that offers them. */
+export function gitBehind(path: string, isThere: (path: string) => boolean = existsSync): string | undefined {
+  return path === "/usr/bin/git" ? appleGits().find((git) => isThere(git)) : path;
+}
+
 /** Git by its whole path. By its name alone Windows looks into the folder first, where a stranger can have put one. */
 function gitFor(root: string): string | undefined {
   const isInside = (dir: string) => within(root, real(dir)) && !within(root, real(homedir()));
   const name = process.platform === "win32" ? "git.exe" : "git";
-  return (process.env.PATH ?? "").split(delimiter).filter((dir) => isAbsolute(dir) && existsSync(join(dir, name)) && !isInside(dir)).map((dir) => join(dir, name))[0];
+  return (process.env.PATH ?? "").split(delimiter).filter((dir) => isAbsolute(dir) && existsSync(join(dir, name)) && !isInside(dir)).map((dir) => (process.platform === "darwin" ? gitBehind(join(dir, name)) : join(dir, name))).find((path) => path !== undefined);
 }
 /** An older Git takes `safe.bareRepository` without a word and does not hold to it. */
 const OLDEST = [2, 38] as const;

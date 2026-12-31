@@ -26,7 +26,8 @@ export function countLines(before: Buffer | null, after: Buffer | null): LineCou
   const next = lengthOf(b);
   if (!old || !next) return { added: next, removed: old };
   if (old + next > 80_000) return;
-  const changes = diffLines(a, b, { timeout: 35, maxEditLength: 2_000 });
+  // A small file is always counted: a busy computer can lose that time before it has begun.
+  const changes = diffLines(a, b, { ...(old + next > 1_000 && { timeout: 35 }), maxEditLength: 2_000 });
   if (!changes) return;
   const result = { added: 0, removed: 0 };
   for (const change of changes) {
