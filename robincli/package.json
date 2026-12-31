@@ -1,0 +1,36 @@
+{
+  "name": "heyrobin",
+  "version": "0.2.0",
+  "private": true,
+  "description": "RobinCLI: a coding agent in your terminal, on your HeyRobin account.",
+  "license": "MIT",
+  "homepage": "https://heyrobin.si",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Heyrobin-HQ/robincli.git",
+    "directory": "robincli"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=22.19"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "node scripts/build.mjs"
+  },
+  "dependencies": {
+    "@earendil-works/pi-agent-core": "1.11.0",
+    "@earendil-works/pi-ai": "1.11.0",
+    "@earendil-works/pi-coding-agent": "1.11.0",
+    "@earendil-works/pi-tui": "1.11.0",
+    "diff": "8.0.4",
+    "jsonc-parser": "3.3.1",
+    "unbash": "6.0.6"
+  },
+  "devDependencies": {
+    "@types/node": "24.10.1",
+    "esbuild": "0.25.12",
+    "pi-background": "0.4.19",
+    "typescript": "5.9.3"
+  }
+}
